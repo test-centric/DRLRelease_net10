@@ -1,0 +1,71 @@
+@{
+    ViewData["Title"] = "UpdateVersion";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section styles {
+    <link href="~/css/ReleaseModule/UpdateVersion.css" rel="stylesheet" />
+}
+
+<div class="container">
+    <div class="hero-unit">
+        <div class="brand">
+            <h1>Update Production Version</h1>
+        </div>
+    </div>
+    <div class="header-image header-image-subpage">
+        @if (Model.TestVersionList.Count > 0)
+        {
+            <span class="page-note">Select Application Version to move into Production</span>
+
+            <div class="page-contain">
+                <!-- Radio buttons -->
+                <div class="update-version-radios">
+                    @foreach (var item in Model.TestVersionList)
+                    {
+                        var id = "version" + item.AppVersionID.ToString();
+                        <div class="radio-inline-item">
+                            <input id="@id" type="radio" name="newversion" />
+                            <label for="@id">V_@item.Version.ToString()</label>
+                        </div>
+                    }
+                </div>
+
+                <!-- What's New Section (Hidden by default via CSS) -->
+                <div class="formpage" id="trwhatsnew">
+                    <div class="production-verion-inner">
+                        <span>WHAT'S NEW IN VERSION</span>
+                        <label id="lblVesion">0</label>
+                    </div>
+
+                    <ul id="ullist" class="ullist"></ul>
+
+                    <!-- Text box and Add button -->
+                    <div class="whats-new-input-row">
+                        <input id="txtWhatsNew" type="text" class="form-control" placeholder="Type note and press Enter..." />
+                        <a id="btnAddNew" class="btn-add" href="javascript:void(0);">Add</a>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="formpage action-buttons-row">
+                    <input id="btnCancel" class="btn" type="button" value="Cancel" data-url="@Url.Action("Index", "Release")" />
+                    <input id="btnUpdate" class="btn" type="button" value="Update" />
+                </div>
+            </div>
+        }
+        else
+        {
+            <span class="page-note textValidation">There is no application available to move into Production</span>
+            <div class="page-contain">
+                <div class="formpage action-buttons-row">
+                    <input id="btnCancel" class="btn" type="button" value="Back" data-url="@Url.Action("Index", "Release")" />
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section scripts {
+    <script src="~/js/ReleaseModule/UpdateVersion.js"></script>
+}

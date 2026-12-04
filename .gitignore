@@ -1,0 +1,18 @@
+bin/
+obj/
+.vs/
+*.user
+# secrets and environment-specific settings - never commit
+appsettings.Production.json
+appsettings.Development.json
+*.p12
+*.pfx
+*.pem
+# runtime data written by the app
+DRLRelease.Web/Error/
+DRLRelease.Web/IPadApp/
+DRLRelease.Web/Keys/
+/DRLRelease.Web/Logs
+/DRLRelease.Web/wwwroot/IPadApp/1.9.97
+/publish
+/publish.zip

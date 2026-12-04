@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>DRLRelease.Web</RootNamespace>
+    <AssemblyName>DRLRelease.Web</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="web.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="web.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Pinned to exact .NET 10 version -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <PackageReference Include="Serilog" Version="4.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DRLRelease.Business\DRLRelease.Business.csproj" />
+    <ProjectReference Include="..\DRLRelease.Common\DRLRelease.Common.csproj" />
+    <ProjectReference Include="..\DRLRelease.DataModel\DRLRelease.DataModel.csproj" />
+    <ProjectReference Include="..\DRLRelease.Notification\DRLRelease.Notification.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="web.config">
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

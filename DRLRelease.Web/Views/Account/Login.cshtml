@@ -1,0 +1,88 @@
+@model DRLRelease.Web.Models.LoginModel
+
+@{
+    ViewBag.Title = "Log in";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewBag.Title - Release Management</title>
+    <link href="~/release.ico" rel="shortcut icon" type="image/x-icon" />
+    <meta name="viewport" content="width=device-width" />
+    <partial name="_CommonHead" />
+    <link href="~/Content/bootstrap-responsive.css" rel="stylesheet" />
+    <link href="~/Content/bootstrap.css" rel="stylesheet" />
+    <link href="~/css/common.css" rel="stylesheet" />
+    <link href="~/css/Account/login.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-inner">
+            <div class="container">
+                <a class="btn btn-navbar" data-toggle="collapse" data-target=".nav-collapse">
+                    <span>
+                        @*<img src="../../images/menu-icon.png" width="22" height="23">*@
+                        <img src="~/Images/logo.png" width="46" />
+                    </span>
+                </a>
+                <div class="nav-collapse collapse login-nav-title">
+                    <span class="login-brand-text">DRL Release Management</span>
+                </div>
+                <div class="search">
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="wrap bg1">
+        <section class="content-wrapper main-content clear-fix">
+            <section id="loginForm">
+                @*<h2>Log In</h2>*@
+                @using (Html.BeginForm(new { ReturnUrl = ViewBag.ReturnUrl }))
+                {
+                    @Html.AntiForgeryToken()
+                    @Html.ValidationSummary(true)
+                    <fieldset>
+                        <legend>Log in Form</legend>
+                        <ol>
+                            <li>
+                                @Html.LabelFor(m => m.UserName)
+                                @Html.TextBoxFor(m => m.UserName, new { @class = "txtfield" })
+                                @Html.ValidationMessageFor(m => m.UserName)
+                            </li>
+                            <li>
+                                @Html.LabelFor(m => m.Password)
+                                @Html.PasswordFor(m => m.Password, new { @class = "txtfield" })
+                                @Html.ValidationMessageFor(m => m.Password)
+                            </li>
+                            <li class="login-remember-item">
+                                @Html.CheckBoxFor(m => m.RememberMe)
+                                @Html.LabelFor(m => m.RememberMe, new { @class = "checkbox" })
+                            </li>
+                        </ol>
+                        <input type="submit" class="btn btn-large" value="Log in" />
+                    </fieldset>
+                }
+            </section>
+        </section>
+    </div>
+
+    <div class="wrap bg3 spacing-top-bottom footer-spacing">
+        <div class="container">
+            <div class="row-fluid">
+                <div class="span4">
+                    <div class="copy-rights">
+                        <p>&copy; @DateTime.Now.Year - DRL Release Management System</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/Scripts/jquery.validate.js"></script>
+    <script src="~/Scripts/jquery.validate.unobtrusive.js"></script>
+    <script src="~/js/Account/login.js"></script>
+</body>
+</html>
