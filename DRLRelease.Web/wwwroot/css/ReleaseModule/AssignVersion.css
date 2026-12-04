@@ -1,4 +1,11 @@
 /* Assign Version modal popup styles */
+/* Fixed: box-sizing ensures padding stays within the 450px dialog width */
+.assign-dialog-header,
+.assign-dialog-content,
+.assign-dialog-footer {
+    box-sizing: border-box;
+}
+
 .assign-dialog-header {
     background: #333F45;
     color: #fff;
@@ -6,6 +13,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    float: none;
+    width: 100%;
 }
 
 .assign-dialog-title {
@@ -16,7 +25,10 @@
     color: #fff;
     font-weight: bold;
     text-decoration: none;
-    font-size: 18px;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0 6px;          /* overrides Site.css global a padding */
+    cursor: pointer;
 }
 
 .assign-dialog-content {
@@ -56,6 +68,29 @@
     padding: 8px;
     border: 1px solid #ccc;
     border-radius: 4px;
+}
+
+/* Fix Bootstrap 2.3.1 select defaults (width:220px; height:20px; padding:4px 6px; content-box)
+   that override the assign-dialog-select width and clip the dropdown. */
+#AssignVersion_dialog .assign-dialog-select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    height: auto;
+    min-height: 34px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: normal;
+}
+
+/* Ensure content wrapper is border-box so the select lines up with labels */
+#AssignVersion_dialog .assign-dialog-content {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 20px;
 }
 
 .assign-dialog-empty {
