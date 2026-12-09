@@ -1,10 +1,11 @@
 /* Release Index (Dashboard) styles */
+
 /* Fix overlapping sort icons in DataTables headers */
 .dataTables_wrapper .dataTables_scrollHead th {
-    padding-right: 20px !important; /* Space for the sort arrow */
-    white-space: nowrap; /* Keep header text on one line */
-    overflow: hidden; /* Hide overflow if text is too long */
-    text-overflow: ellipsis; /* Add ... if text is cut off */
+    padding-right: 20px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Force left alignment for all content and headers */
@@ -14,26 +15,26 @@
     padding: 8px 10px !important;
 }
 
-    /* Keep checkbox column centered */
-    .dataTables_wrapper table.dataTable th:first-child,
-    .dataTables_wrapper table.dataTable td:first-child {
-        text-align: center !important;
-        width: 40px !important;
-    }
+/* Keep checkbox column centered */
+.dataTables_wrapper table.dataTable th:first-child,
+.dataTables_wrapper table.dataTable td:first-child {
+    text-align: center !important;
+    width: 40px !important;
+}
 
 /* Ensure the table fills the container */
 .dataTables_wrapper {
     width: 100%;
 }
 
-    /* Fix header sort icon positioning */
-    .dataTables_wrapper .dataTables_scrollHead th.sorting,
-    .dataTables_wrapper .dataTables_scrollHead th.sorting_asc,
-    .dataTables_wrapper .dataTables_scrollHead th.sorting_desc {
-        background-position: right 8px center !important;
-    }
+/* Fix header sort icon positioning */
+.dataTables_wrapper .dataTables_scrollHead th.sorting,
+.dataTables_wrapper .dataTables_scrollHead th.sorting_asc,
+.dataTables_wrapper .dataTables_scrollHead th.sorting_desc {
+    background-position: right 8px center !important;
+}
 
-/* --- ADDED: Restore lost dark header background --- */
+/* Restore dark header background */
 #tableProductionList thead th,
 #tableTestList thead th,
 #tableAllList thead th {
@@ -41,73 +42,56 @@
     color: #ffffff !important;
 }
 
-/* Select-All header checkbox alignment */
-table.dataTable thead th .select-all-cb {
-    margin: 0;
-    vertical-align: middle;
-    cursor: pointer;
-}
-
-table.dataTable tbody td .row-checkbox {
-    margin: 0;
-    vertical-align: middle;
-    cursor: pointer;
-}
-
-/* Indeterminate state visual cue (optional — browsers that don't
-   support :indeterminate just render as unchecked) */
-table.dataTable thead th .select-all-cb:indeterminate {
-    opacity: 0.7;
-}
-
-.header-image-dashboard {
-    min-height: 600px;
-}
-
 /* ============================================================
-   ASSIGN VERSION FILTER STYLES
+   ASSIGN VERSION FILTER (two inline dropdowns, All Users tab)
+   "ASSIGN VERSION : [All Versions] [All Statuses]"
+   Both selects share identical sizing rules — that is what
+   keeps them aligned. The <th> stays a table-cell; the flex
+   layout lives on the inner wrapper span only.
    ============================================================ */
+#tableAllList th.assign-filter-header {
+    white-space: nowrap;
+    padding-right: 26px !important; /* reserve room for the sort arrow */
+}
 
-/* Filter row styling */
-.assign-filter-row th {
-    padding: 8px 5px !important;
-    background-color: #f8f9fa;
-    border-top: 1px solid #dee2e6;
-    border-bottom: 2px solid #dee2e6;
+.assign-filter-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.assign-col-label::after {
+    content: ' :';
+}
+
+/* ONE rule for BOTH dropdowns — identical width, height, font */
+.assign-version-filter,
+.assign-status-filter {
+    display: inline-block;
     vertical-align: middle;
-}
-
-.assign-filter-row .filter-cell {
-    text-align: center;
-}
-
-/* Dropdown styling */
-.assign-version-filter {
-    width: 100%;
-    max-width: 180px;
-    font-size: 12px;
-    padding: 4px 8px;
+    width: 112px;          /* fixed, equal → aligned */
+    min-width: 112px;
+    max-width: 112px;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.4;
+    padding: 3px 4px;
     border: 1px solid #ced4da;
     border-radius: 3px;
     background-color: #fff;
+    color: #333;
     cursor: pointer;
-    transition: border-color 0.15s ease-in-out;
+    box-sizing: border-box;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
 }
 
-.assign-version-filter:hover {
-    border-color: #80bdff;
-}
-
-.assign-version-filter:focus {
+.assign-version-filter:focus,
+.assign-status-filter:focus {
     outline: none;
     border-color: #80bdff;
     box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
-}
-
-/* Adjust the ASSIGN VERSION column width to accommodate the filter */
-#tableAllList th:nth-child(6),
-#tableAllList td:nth-child(6) {
-    min-width: 180px;
 }
 
 .title-left-auto {

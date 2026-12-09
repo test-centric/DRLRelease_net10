@@ -7,38 +7,67 @@
 // ============================================================
 
 // ============================================================
-// CUSTOM SEARCH PLUGIN FOR ASSIGN VERSION FILTER
-// This plugin is registered once globally and applies to all
-// DataTables. It only filters tables that have the
-// .assign-version-filter dropdown.
+// ASSIGN VERSION FILTER — global custom search plugin.
+// Only affects #tableAllList; other tables are untouched.
+// Column index is resolved by data key, NOT hard-coded,
+// so reordering columns cannot break the filter.
 // ============================================================
-$.fn.dataTable.ext.search.push(function (settings, data, dataIndex, row) {
-    var tableId = '#' + settings.sTableId;
-    var $select = $(tableId + ' .assign-version-filter');
-    
-    // If this table doesn't have the filter, show all rows
-    if ($select.length === 0) return true;
-    
-    var filterValue = $select.val();
-    if (!filterValue) return true; // "All Versions" selected
-    
-    // data[5] is the "ASSIGN VERSION" column (index 5)
-    var assignedVersion = (data[5] || '').toString().trim();
-    
-    if (filterValue.indexOf('!=') === 0) {
-        // Not equal to: exclude rows matching this version
-        var excludeVersion = filterValue.substring(2).trim();
-        return assignedVersion !== excludeVersion;
-    } else {
-        // Equal to: show only rows matching this version
-        return assignedVersion === filterValue;
+$.fn.dataTable.ext.search.push(function (settings, data) {
+    if (!settings.nTable || settings.nTable.id !== 'tableAllList') { return true; }
+
+    var $table = $(settings.nTable);
+    var $versionSel = $table.find('th .assign-version-filter');
+    var $statusSel = $table.find('th .assign-status-filter');
+
+    var versionFilter = $versionSel.length ? $versionSel.val() : '';
+    var statusFilter = $statusSel.length ? $statusSel.val() : '';
+
+    if (!versionFilter && !statusFilter) { return true; }
+
+    // Resolve ASSIGN VERSION column index dynamically
+    var idx = -1;
+    var cols = settings.aoColumns || [];
+    for (var i = 0; i < cols.length; i++) {
+        if (cols[i].mData === 'AssignedVersionName') { idx = i; break; }
     }
+    if (idx < 0) { return true; }
+
+    var assignedName = (data[idx] === null || data[idx] === undefined) ? '' : String(data[idx]).trim();
+
+    // 1. Version Filter Logic
+    var versionMatch = true;
+    if (versionFilter) {
+        if (versionFilter.indexOf('!=') === 0) {
+            versionMatch = (assignedName !== versionFilter.substring(2).trim());
+        } else {
+            versionMatch = (assignedName === versionFilter.substring(1).trim());
+        }
+    }
+
+    // 2. Status Filter Logic
+    var statusMatch = true;
+    if (statusFilter) {
+        var rowStatus = '';
+        if (!assignedName) {
+            rowStatus = 'Not assigned';
+        } else {
+            var flags = _versionFlagsMap[assignedName];
+            if (flags) {
+                if (flags.IsProduction) rowStatus = 'Production';
+                else if (flags.IsActive) rowStatus = 'Active';
+                else rowStatus = 'Inactive';
+            } else {
+                rowStatus = 'Inactive';
+            }
+        }
+        statusMatch = (rowStatus === statusFilter);
+    }
+
+    return versionMatch && statusMatch;
 });
 
 // ------------------------------------------------------------
-// Anchor-safe busy state. common.js setButtonLoading uses .text(),
-// which would destroy the <img> inside these <a class="btn"> elements,
-// so the label is swapped on a cloned node instead.
+// Anchor-safe busy state.
 // ------------------------------------------------------------
 function setAnchorBusy($btn, busy, busyText) {
     if (!$btn || !$btn.length) { return; }
@@ -69,8 +98,38 @@ function setAnchorBusy($btn, busy, busyText) {
 }
 
 // ============================================================
-// PERSISTED SELECTION STATE (across paging / sorting / filtering)
-// Keyed by table selector so each tab keeps its own selection.
+// VERSION FLAGS CACHE — fetched once, used by search plugin
+// ============================================================
+var _versionFlagsMap = {}; // { "1.9.87": { IsActive: true, IsProduction: true }, ... }
+var _versionFlagsLoaded = false;
+
+function loadVersionFlags() {
+    if (_versionFlagsLoaded) { return; }
+    $.ajax({
+        type: "POST",
+        url: getAppUrl("/Release/VersionList"),
+        async: false,
+        success: function (data) {
+            (data || []).forEach(function (v) {
+                var name = (v.Version || "").toString().trim();
+                if (name) {
+                    _versionFlagsMap[name] = {
+                        IsActive: v.IsActive === true || v.IsActive === 1 || v.IsActive === "True" || v.isActive === true,
+                        IsProduction: v.IsProduction === true || v.IsProduction === 1 || v.IsProduction === "True" || v.isProduction === true
+                    };
+                }
+            });
+            _versionFlagsLoaded = true;
+        },
+        error: function () {
+            console.error("Failed to load version flags");
+            _versionFlagsLoaded = true;
+        }
+    });
+}
+
+// ------------------------------------------------------------
+// PERSISTED SELECTION STATE
 // ============================================================
 var _selectionByTable = {
     '#tableProductionList': {},
@@ -86,22 +145,18 @@ function clearSelection(tableId) {
     _selectionByTable[tableId] = {};
 }
 
-// ------------------------------------------------------------
-// SELECT ALL — header checkbox toggles EVERY row in the dataset
-// (not just the current page). Row clicks update the set.
-// draw.dt re-applies state to visible rows after paging/sort/filter.
-// ------------------------------------------------------------
+// ============================================================
+// SELECT ALL
+// ============================================================
 function bindSelectAll(tableId) {
     var $table = $(tableId);
     var $headerCb = $table.find('thead .select-all-cb');
 
-    // After every draw, re-apply checkbox states to visible rows
     $table.off('draw.selectAll').on('draw.selectAll', function () {
         applySelectionToVisibleRows(tableId);
         syncSelectAllHeader(tableId);
     });
 
-    // Header click: toggle ALL rows in the entire (filtered) dataset
     $headerCb.off('change.selectAll').on('change.selectAll', function () {
         var checked = this.checked;
         var dt = $table.DataTable();
@@ -117,7 +172,6 @@ function bindSelectAll(tableId) {
         syncSelectAllHeader(tableId);
     });
 
-    // Row click: toggle individual
     $table.off('change.selectAllRow').on('change.selectAllRow', 'tbody .row-checkbox', function () {
         var $row = $(this).closest('tr');
         var dt = $table.DataTable();
@@ -164,69 +218,11 @@ function syncSelectAllHeader(tableId) {
 }
 
 // ============================================================
-// GRID BINDING
+// TABLE ID MAPPING
 // ============================================================
-function RebindProductionVersionList() { BindUserTable('#tableProductionList', getAppUrl('/Release/ProductionList'), "Production"); }
-function RebindTestVersionList() { BindUserTable('#tableTestList', getAppUrl('/Release/TestList'), "Test"); }
-function RebindAllVersionList() { BindUserTable('#tableAllList', getAppUrl('/Release/AllUserList'), "All"); }
-
-function BindUserTable(tableId, apiUrl, cssType) {
-    // Clear stale selection when the table is rebuilt
-    clearSelection(tableId);
-
-    $.ajax({
-        type: "POST",
-        url: apiUrl,
-        data: {},
-        async: false,
-        success: function (data) {
-            var rows = (data || []).map(normalizeRow);
-            $(tableId).DataTable({
-                destroy: true,
-                data: rows,
-                autoWidth: false,
-                columnDefs: [
-                    { width: "5%", targets: 0, orderable: false },
-                    { width: "10%", targets: 1 },
-                    { width: "20%", targets: 2 },
-                    { width: "15%", targets: 3 },
-                    { width: "10%", targets: 4 },
-                    { width: "15%", targets: 5 },
-                    { width: "10%", targets: 6 },
-                    { width: "0%", targets: 7, visible: false },
-                    { width: "15%", targets: 8 }
-                ],
-                columns: [
-                    // Header checkbox replaces the blank header
-                    {
-                        targets: 0,
-                        sortable: false,
-                        title: '<input type="checkbox" class="select-all-cb" title="Select all users" />',
-                        defaultContent: '<input type="checkbox" class="row-checkbox"/>'
-                    },
-                    { title: "USER ID", data: 'UserID', type: 'num' },
-                    { title: "USER NAME", data: null, render: function (d, t, row) {
-                        return (row.FirstName || '') + ' ' + (row.LastName || '');
-                    }},
-                    { title: "CURRENT VERSION", data: 'CurrentVersionName', type: 'drl-version' },
-                    { title: "UPDATED", data: 'IsUpdated', render: function (d) { return d ? 'Yes' : 'No'; } },
-                    { title: "ASSIGN VERSION", data: 'AssignedVersionName', type: 'drl-version' },
-                    { title: "IOS VERSION", data: 'IOSVersion' },
-                    { title: "", data: 'CurrentVersion', visible: false },
-                    { title: "IPAD LOGIN", data: 'LastLoginDateTime', render: function (d) { return JsonToDateTimeFormat(d); } }
-                ]
-            });
-            ApplyCssOnList(cssType);
-            
-            // Initialize the Assign Version filter for the All Users tab
-            if (cssType === "All") {
-                initAssignVersionFilter(tableId);
-            }
-            
-            bindSelectAll(tableId);
-        },
-        error: function () { showMessage("Error loading " + cssType + " list.", true); }
-    });
+function tableIdForType(versionType) {
+    return versionType === "Test" ? "#tableTestList"
+        : (versionType === "All" ? "#tableAllList" : "#tableProductionList");
 }
 
 // ============================================================
@@ -250,74 +246,151 @@ function ApplyCssOnList(versiontype) {
     });
 }
 
-function tableIdForType(versionType) {
-    return versionType === "Test" ? "#tableTestList"
-        : (versionType === "All" ? "#tableAllList" : "#tableProductionList");
+// ============================================================
+// GRID BINDING — 7 columns, 3 aligned arrays (columns, columnDefs, w)
+// ============================================================
+function RebindProductionVersionList() { BindUserTable('#tableProductionList', getAppUrl('/Release/ProductionList'), "Production"); }
+function RebindTestVersionList() { BindUserTable('#tableTestList', getAppUrl('/Release/TestList'), "Test"); }
+function RebindAllVersionList() { BindUserTable('#tableAllList', getAppUrl('/Release/AllUserList'), "All"); }
+
+function BindUserTable(tableId, apiUrl, cssType) {
+    clearSelection(tableId);
+
+    var isAll = cssType === "All";
+
+    // Column order per tab (7 columns, 3 aligned arrays):
+    //   All tab : 0 cb, 1 USER ID, 2 USER NAME, 3 CURRENT VERSION,
+    //             4 UPDATED, 5 IPAD LOGIN, 6 ASSIGN VERSION (last)
+    //   others  : ... 5 ASSIGN VERSION, 6 IPAD LOGIN (last)
+    // All tab widths: 5+8+15+10+8+22+32 = 100
+    // Default widths: 5+10+20+15+10+15+25 = 100
+    var w = isAll
+        ? ["5%", "8%", "15%", "10%", "8%", "22%", "32%"]
+        : ["5%", "10%", "20%", "15%", "10%", "15%", "25%"];
+
+    var colAssign = { title: "ASSIGN VERSION", data: 'AssignedVersionName', type: 'drl-version' };
+    var colIpad   = { title: "IPAD LOGIN", data: 'LastLoginDateTime', render: function (d) { return JsonToDateTimeFormat(d); } };
+
+    $.ajax({
+        type: "POST",
+        url: apiUrl,
+        data: {},
+        async: false,
+        success: function (data) {
+            var rows = (data || []).map(normalizeRow);
+            $(tableId).DataTable({
+                destroy: true,
+                data: rows,
+                autoWidth: false,
+                initComplete: function (settings) {
+                    ApplyCssOnList(cssType);
+                    bindSelectAll(tableId);
+                    if (isAll) {
+                        initAssignVersionFilter(new $.fn.dataTable.Api(settings));
+                    }
+                },
+                columnDefs: [
+                    { width: w[0], targets: 0, orderable: false },
+                    { width: w[1], targets: 1 },
+                    { width: w[2], targets: 2 },
+                    { width: w[3], targets: 3 },
+                    { width: w[4], targets: 4 },
+                    { width: w[5], targets: 5 },
+                    { width: w[6], targets: 6 }
+                ],
+                columns: [
+                    {
+                        targets: 0,
+                        sortable: false,
+                        title: '<input type="checkbox" class="select-all-cb" title="Select all users" />',
+                        defaultContent: '<input type="checkbox" class="row-checkbox"/>'
+                    },
+                    { title: "USER ID", data: 'UserID', type: 'num' },
+                    { title: "USER NAME", data: null, render: function (d, t, row) {
+                        return (row.FirstName || '') + ' ' + (row.LastName || '');
+                    }},
+                    { title: "CURRENT VERSION", data: 'CurrentVersionName', type: 'drl-version' },
+                    { title: "UPDATED", data: 'IsUpdated', render: function (d) { return d ? 'Yes' : 'No'; } },
+                    (isAll ? colIpad : colAssign),
+                    (isAll ? colAssign : colIpad)
+                ]
+            });
+        },
+        error: function () { showMessage("Error loading " + cssType + " list.", true); }
+    });
 }
 
 // ============================================================
-// ASSIGN VERSION FILTER — adds a dropdown filter to the
-// "ASSIGN VERSION" column in the All Users DataTable
+// ASSIGN VERSION FILTER — inline in header cell
+// "ASSIGN VERSION : [ All Versions ▾ ] [ All Statuses ▾ ]"
 // ============================================================
-function initAssignVersionFilter(tableId) {
-    var table = $(tableId).DataTable();
-    var $thead = $(tableId + ' thead');
-    
-    // Remove existing filter row if present (for refresh scenarios)
-    $thead.find('tr.assign-filter-row').remove();
-    
-    // Clone the header row to create the filter row
-    var $filterRow = $thead.find('tr').first().clone().addClass('assign-filter-row');
-    
-    // Clear all cells and remove sorting classes
-    $filterRow.find('th').each(function () {
-        $(this).empty()
-            .removeClass('sorting sorting_asc sorting_desc sorting_disabled')
-            .addClass('filter-cell');
+function initAssignVersionFilter(api) {
+    // Resolve ASSIGN VERSION column index dynamically (survives reordering)
+    var settings = api.settings()[0];
+    var cols = settings.aoColumns || [];
+    var idx = -1;
+    for (var i = 0; i < cols.length; i++) {
+        if (cols[i].mData === 'AssignedVersionName') { idx = i; break; }
+    }
+    if (idx < 0) { return; }
+
+    var th = $(api.column(idx).header());
+    th.addClass('assign-filter-header');
+
+    if (th.find('.assign-col-label').length === 0) {
+        th.contents().filter(function () {
+            return this.nodeType === 3 && $.trim(this.nodeValue).length > 0;
+        }).wrap('<span class="assign-col-label"></span>');
+    }
+    var $label = th.find('.assign-col-label');
+
+    if ($label.parent('.assign-filter-wrap').length === 0) {
+        $label.wrap('<span class="assign-filter-wrap"></span>');
+    }
+    var $wrap = $label.parent('.assign-filter-wrap');
+
+    // 1. Version Dropdown
+    var $versionSelect = $wrap.find('.assign-version-filter');
+    if ($versionSelect.length === 0) {
+        $versionSelect = $('<select class="assign-version-filter" title="Filter by Version">' +
+                           '<option value="">All Versions</option></select>');
+        $wrap.append($versionSelect);
+        $versionSelect.on('click change', function (e) { e.stopPropagation(); });
+        $versionSelect.on('change', function () { api.draw(); });
+    }
+
+    // 2. Status Dropdown (NEW)
+    var $statusSelect = $wrap.find('.assign-status-filter');
+    if ($statusSelect.length === 0) {
+        $statusSelect = $('<select class="assign-status-filter" title="Filter by Status">' +
+                          '<option value="">All Statuses</option>' +
+                          '<option value="Production">Production</option>' +
+                          '<option value="Active">Active</option>' +
+                          '<option value="Inactive">Inactive</option>' +
+                          '<option value="Not assigned">Not assigned</option>' +
+                          '</select>');
+        $wrap.append($statusSelect);
+        $statusSelect.on('click change', function (e) { e.stopPropagation(); });
+        $statusSelect.on('change', function () { api.draw(); });
+    }
+
+    // Rebuild version options from current data
+    $versionSelect.find('option').not(':first').remove();
+    var versions = [];
+    api.rows().every(function () {
+        var d = this.data();
+        var v = (d && d.AssignedVersionName) ? String(d.AssignedVersionName).trim() : '';
+        if (v && versions.indexOf(v) === -1) { versions.push(v); }
     });
-    
-    // Find the "ASSIGN VERSION" column (index 5)
-    var $assignTh = $filterRow.find('th').eq(5);
-    
-    // Create the dropdown
-    var $select = $('<select class="form-control input-sm assign-version-filter">' +
-        '<option value="">All Versions</option>' +
-        '</select>');
-    
-    // Get unique assigned versions from the current data
-    var uniqueVersions = [];
-    table.rows().every(function () {
-        var rowData = this.data();
-        var version = (rowData && rowData.AssignedVersionName) ? rowData.AssignedVersionName.toString().trim() : '';
-        if (version && uniqueVersions.indexOf(version) === -1) {
-            uniqueVersions.push(version);
-        }
-    });
-    
-    // Sort versions
-    uniqueVersions.sort();
-    
-    // Add options: = version and != version
-    uniqueVersions.forEach(function (v) {
-        $select.append('<option value="=' + v + '">= ' + v + '</option>');
-        $select.append('<option value="!=' + v + '">!= ' + v + '</option>');
-    });
-    
-    // Insert the dropdown into the "ASSIGN VERSION" column
-    $assignTh.append($select);
-    
-    // Append the filter row to the thead
-    $thead.append($filterRow);
-    
-    // Add change event to trigger table redraw
-    $select.on('change', function () {
-        table.draw();
+    versions.sort();
+    $.each(versions, function (_, v) {
+        $versionSelect.append('<option value="=' + v + '">= ' + v + '</option>');
+        $versionSelect.append('<option value="!=' + v + '">!= ' + v + '</option>');
     });
 }
 
 // ============================================================
-// ASSIGN VERSION — open the popup for the selected users.
-// Reads from _selectionByTable so it includes users from ALL pages.
+// ASSIGN VERSION POPUP
 // ============================================================
 function ShowAssignVersionPopup(versionType, done) {
     var tableId = tableIdForType(versionType);
@@ -338,7 +411,6 @@ function ShowAssignVersionPopup(versionType, done) {
         return;
     }
 
-    // Collect row data for every selected user (across all pages)
     var userIds = [], userNames = [], currentVersions = [], currentVersionIds = [];
     table.rows({ search: 'applied' }).every(function () {
         var row = normalizeRow(this.data());
@@ -365,7 +437,6 @@ function ShowAssignVersionPopup(versionType, done) {
         success: function (html) {
             $('#AssignVersion_dialog').html(html);
             ShowDialog(false, "AssignVersion_dialog");
-            // Clear selection once the popup has opened successfully
             clearSelection(tableId);
             applySelectionToVisibleRows(tableId);
             syncSelectAllHeader(tableId);
@@ -376,11 +447,11 @@ function ShowAssignVersionPopup(versionType, done) {
         complete: function () {
             if (done) { done(); }
         }
-    });
+    }); // <--- FIXED: Added the missing '}' before ')'
 }
 
 // ============================================================
-// EXPORT CSV — reads row OBJECTS by field name.
+// EXPORT CSV
 // ============================================================
 function exportTableToCSV(tableId, filename) {
     if (!$.fn.DataTable.isDataTable(tableId)) {
@@ -404,7 +475,7 @@ function exportTableToCSV(tableId, filename) {
     var lines = [];
     lines.push([
         '"USER ID"', '"USER NAME"', '"CURRENT VERSION"', '"UPDATED"',
-        '"ASSIGN VERSION"', '"IOS VERSION"', '"IPAD LOGIN"'
+        '"ASSIGN VERSION"', '"IPAD LOGIN"'
     ].join(','));
 
     rows.each(function (raw) {
@@ -416,7 +487,6 @@ function exportTableToCSV(tableId, filename) {
             cell(row.CurrentVersionName),
             cell(row.IsUpdated ? 'Yes' : 'No'),
             cell(row.AssignedVersionName),
-            cell(row.IOSVersion),
             cell(JsonToDateTimeFormat(row.LastLoginDateTime))
         ].join(','));
     });
@@ -448,8 +518,7 @@ function exportFileName(prefix) {
 }
 
 // ============================================================
-// DOCUMENT READY — bindings only.
-// '.rlIndex' namespace + .off() makes re-binding idempotent.
+// DOCUMENT READY
 // ============================================================
 $(document).ready(function () {
 
@@ -536,6 +605,7 @@ $(document).ready(function () {
     });
 
     // ---- initial load ----
+    loadVersionFlags();
     RebindProductionVersionList();
     RebindTestVersionList();
     RebindAllVersionList();
