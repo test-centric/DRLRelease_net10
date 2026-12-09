@@ -41,8 +41,73 @@
     color: #ffffff !important;
 }
 
+/* Select-All header checkbox alignment */
+table.dataTable thead th .select-all-cb {
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+table.dataTable tbody td .row-checkbox {
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+/* Indeterminate state visual cue (optional — browsers that don't
+   support :indeterminate just render as unchecked) */
+table.dataTable thead th .select-all-cb:indeterminate {
+    opacity: 0.7;
+}
+
 .header-image-dashboard {
     min-height: 600px;
+}
+
+/* ============================================================
+   ASSIGN VERSION FILTER STYLES
+   ============================================================ */
+
+/* Filter row styling */
+.assign-filter-row th {
+    padding: 8px 5px !important;
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+    border-bottom: 2px solid #dee2e6;
+    vertical-align: middle;
+}
+
+.assign-filter-row .filter-cell {
+    text-align: center;
+}
+
+/* Dropdown styling */
+.assign-version-filter {
+    width: 100%;
+    max-width: 180px;
+    font-size: 12px;
+    padding: 4px 8px;
+    border: 1px solid #ced4da;
+    border-radius: 3px;
+    background-color: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s ease-in-out;
+}
+
+.assign-version-filter:hover {
+    border-color: #80bdff;
+}
+
+.assign-version-filter:focus {
+    outline: none;
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+/* Adjust the ASSIGN VERSION column width to accommodate the filter */
+#tableAllList th:nth-child(6),
+#tableAllList td:nth-child(6) {
+    min-width: 180px;
 }
 
 .title-left-auto {

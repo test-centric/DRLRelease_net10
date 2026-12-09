@@ -9,7 +9,7 @@ $(document).on('click', '#btnAssign', function (e) {
     var $btn = $(this);
     var assignedVersionId = parseInt($("#ddlAssignVersion").val(), 10);
     var userIdsText = $("#hiddenUserIds").val();
-    var userCurrentVersionId = parseInt($("#CurrentVersionId").val(), 10);
+    var currentVersionIdsCsv = $("#CurrentVersionIds").val();   // "12,14,12,9,..."
 
     if (!assignedVersionId) {
         showMessage("Please select a version to assign.", true);
@@ -24,6 +24,11 @@ $(document).on('click', '#btnAssign', function (e) {
         return parseInt(id.trim(), 10);
     });
 
+    // Parse the comma-separated list of per-user current-version IDs
+    var userCurrentVersionIds = (currentVersionIdsCsv || '')
+        .split(',')
+        .map(function (id) { return parseInt(id.trim(), 10) || 0; });
+
     setButtonLoading($btn, true, 'Assigning...');
 
     $.ajax({
@@ -33,7 +38,7 @@ $(document).on('click', '#btnAssign', function (e) {
         data: {
             assignedVersionId: assignedVersionId,
             userIdList: userIds,
-            userCurrentVersionId: userCurrentVersionId
+            userCurrentVersionIdList: userCurrentVersionIds   // list, not single
         },
         success: function (data) {
             if (data && data.success) {

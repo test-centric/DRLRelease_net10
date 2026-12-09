@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.Extensions.Configuration;
 
 using System;
 using System.Collections.Generic;
@@ -172,53 +171,66 @@ namespace DRLRelease.Web.Controllers
 
         #region Assign Version
 
-        [HttpPost] // <-- Fix: Match the POST request from your JavaScript
-        public IActionResult PopupAssignVersion(string versionType, List<int> userIdList, List<string> userNameList, List<string> userCurrentVersions, List<int> currentVersionIdList)
+        [HttpPost]
+        public IActionResult PopupAssignVersion(string versionType, List<int> userIdList,
+            List<string> userNameList, List<string> userCurrentVersions, List<int> currentVersionIdList)
         {
             var model = new AssignVersionModel
             {
                 VersionType = versionType,
                 ErrorMessage = "",
-                CurrentVersion = "",
-                CurrentVersionId = 0,
                 IsDisabledButton = false
             };
 
-            string userIds = "";
-            string userNames = "";
-
             if (userIdList != null && userIdList.Count > 0)
             {
-                userIds = string.Join(" / ", userIdList);
-                userNames = string.Join(" / ", userNameList);
+                model.UserIDs = string.Join(" / ", userIdList);
+                model.UserNames = string.Join(" / ", userNameList);
 
-                // Check if all selected users have the SAME current version
+                // --- REMOVED: distinct-versions validation ---
+                // Users on different current versions are now allowed for multi-assign.
+
                 var distinctVersions = userCurrentVersions.Distinct().ToList();
-                if (distinctVersions.Count > 1)
+                if (distinctVersions.Count == 1)
                 {
-                    model.IsDisabledButton = true;
-                    model.ErrorMessage = "Selected Users have different Current Versions.";
+                    model.CurrentVersionLabel = distinctVersions[0];
                 }
                 else
                 {
-                    model.CurrentVersion = distinctVersions[0];
-                    model.CurrentVersionId = currentVersionIdList[0];
+                    model.CurrentVersionLabel =
+                        $"Multiple ({distinctVersions.Count} versions across {userIdList.Count} users)";
                 }
 
-                // Get ALL versions (not just active) for assignment - matches old app behavior
-                var allVersions = _common.GetAllVersionList();
-                
-                // Filter to only show versions that are Active OR Production
-                var assignVersions = allVersions.Where(x => x.IsActive || x.IsProduction).ToList();
+                // Persist every user's own current-version ID (comma-separated)
+                model.CurrentVersionIdsCsv = string.Join(",", currentVersionIdList ?? new List<int>());
 
-                // Create SelectList with explicit Value and Text
+                // Get ONLY active versions from the database (IsActive = 1) for better performance
+                var activeVersions = _common.GetAppVersionList() ?? new List<AppVersion>();
+
+                List<AppVersion> assignVersions;
+
+                // Filter based on the tab the user is currently on
+                if (string.Equals(versionType, "Production", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Production Tab: show only active AND production versions
+                    assignVersions = activeVersions.Where(x => x.IsProduction).ToList();
+                }
+                else if (string.Equals(versionType, "Test", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Test Tab: show active AND NOT production versions
+                    assignVersions = activeVersions.Where(x => !x.IsProduction).ToList();
+                }
+                else
+                {
+                    // All Users Tab (or default): show all active versions
+                    assignVersions = activeVersions;
+                }
+
                 model.AssignList = new SelectList(
                     assignVersions.Select(v => new { v.AppVersionID, v.Version }),
-                    "AppVersionID",
-                    "Version"
-                );
+                    "AppVersionID", "Version");
 
-                if (string.IsNullOrEmpty(model.ErrorMessage) && assignVersions.Count == 0)
+                if (assignVersions.Count == 0)
                 {
                     model.IsDisabledButton = true;
                     model.ErrorMessage = "No new version is available to assign to these users.";
@@ -230,28 +242,31 @@ namespace DRLRelease.Web.Controllers
                 model.ErrorMessage = "No Record Selected.";
             }
 
-            model.UserIDs = userIds;
-            model.UserNames = userNames;
-
             return PartialView("Popup_AssignVersion", model);
         }
 
         [HttpPost]
-        public IActionResult SaveAssignVersion(int assignedVersionId, List<int> userIdList, int userCurrentVersionId)
+        public IActionResult SaveAssignVersion(int assignedVersionId,
+            List<int> userIdList, List<int> userCurrentVersionIdList)
         {
             bool isSuccessful = false;
             string message = string.Empty;
 
             try
             {
-                foreach (var userId in userIdList)
+                for (int i = 0; i < userIdList.Count; i++)
                 {
+                    // Each user keeps their own current-version record
+                    int userCurrentVersionId = (userCurrentVersionIdList != null && i < userCurrentVersionIdList.Count)
+                        ? userCurrentVersionIdList[i]
+                        : 0;
+
                     var data = new UserAppVersion
                     {
-                        AssignedVersion = assignedVersionId,
-                        CurrentVersion = userCurrentVersionId,
+                        AssignedVersion  = assignedVersionId,
+                        CurrentVersion   = userCurrentVersionId,
                         NotificationCode = "",
-                        UserID = userId
+                        UserID           = userIdList[i]
                     };
                     _common.SetUserAppVersion(data);
                 }
