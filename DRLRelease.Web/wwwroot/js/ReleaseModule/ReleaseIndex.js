@@ -103,23 +103,26 @@ function setAnchorBusy($btn, busy, busyText) {
 var _versionFlagsMap = {}; // { "1.9.87": { IsActive: true, IsProduction: true }, ... }
 var _versionFlagsLoaded = false;
 
-function loadVersionFlags() {
-    if (_versionFlagsLoaded) { return; }
+function loadVersionFlags(force) {
+    if (_versionFlagsLoaded && !force) { return; }
+    if (force) { _versionFlagsLoaded = false; _versionFlagsMap = {}; }
     $.ajax({
         type: "POST",
         url: getAppUrl("/Release/VersionList"),
         async: false,
         success: function (data) {
             (data || []).forEach(function (v) {
-                var name = (v.Version || "").toString().trim();
+                var name = (v.Version || v.version || "").toString().trim();
+                if (name.indexOf("V_") === 0) { name = name.substring(2); }
                 if (name) {
                     _versionFlagsMap[name] = {
-                        IsActive: v.IsActive === true || v.IsActive === 1 || v.IsActive === "True" || v.isActive === true,
-                        IsProduction: v.IsProduction === true || v.IsProduction === 1 || v.IsProduction === "True" || v.isProduction === true
+                        IsActive: v.IsActive === true || v.IsActive === 1 || v.IsActive === "True" || v.isActive === true || v.isActive === 1,
+                        IsProduction: v.IsProduction === true || v.IsProduction === 1 || v.IsProduction === "True" || v.isProduction === true || v.isProduction === 1
                     };
                 }
             });
             _versionFlagsLoaded = true;
+            console.log("Version flags loaded:", Object.keys(_versionFlagsMap).length, _versionFlagsMap);
         },
         error: function () {
             console.error("Failed to load version flags");
@@ -251,7 +254,7 @@ function ApplyCssOnList(versiontype) {
 // ============================================================
 function RebindProductionVersionList() { BindUserTable('#tableProductionList', getAppUrl('/Release/ProductionList'), "Production"); }
 function RebindTestVersionList() { BindUserTable('#tableTestList', getAppUrl('/Release/TestList'), "Test"); }
-function RebindAllVersionList() { BindUserTable('#tableAllList', getAppUrl('/Release/AllUserList'), "All"); }
+function RebindAllVersionList() { loadVersionFlags(true); BindUserTable('#tableAllList', getAppUrl('/Release/AllUserList'), "All"); }
 
 function BindUserTable(tableId, apiUrl, cssType) {
     clearSelection(tableId);
@@ -371,7 +374,7 @@ function initAssignVersionFilter(api) {
                           '</select>');
         $wrap.append($statusSelect);
         $statusSelect.on('click change', function (e) { e.stopPropagation(); });
-        $statusSelect.on('change', function () { api.draw(); });
+        $statusSelect.on('change', function () { loadVersionFlags(true); api.draw(); });
     }
 
     // Rebuild version options from current data
@@ -605,7 +608,7 @@ $(document).ready(function () {
     });
 
     // ---- initial load ----
-    loadVersionFlags();
+    // loadVersionFlags();   // removed — RebindAllVersionList() now forces a fresh fetch
     RebindProductionVersionList();
     RebindTestVersionList();
     RebindAllVersionList();

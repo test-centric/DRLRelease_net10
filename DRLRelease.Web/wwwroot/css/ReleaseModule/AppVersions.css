@@ -1,4 +1,5 @@
 /* AppVersions page styles */
+
 /* Force left alignment for all content and headers */
 .dataTables_wrapper table.dataTable th,
 .dataTables_wrapper table.dataTable td {
@@ -22,12 +23,10 @@
         background-position: right 8px center !important;
     }
 
-/* Truncate long DOWNLOADURL text so rows stay one line tall */
+/* DOWNLOAD URL column — let the inner .url-cell flex handle truncation */
 .dataTables_wrapper table.dataTable td:nth-child(3) {
     max-width: 420px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* cell-level ellipsis removed; inner .url-text handles it */
 }
 
 /* Keep the table filling the container */
@@ -41,11 +40,6 @@
 
 /* ============================================================
    Uniform grid-header typography
-   Nothing above sets font-size, so each column was inheriting a
-   different size from the legacy/bootstrap/DataTables rules that
-   key off the sorting state class. These selectors cover EVERY
-   state (including sorting_disabled, produced by orderable:false)
-   at equal-or-higher specificity, so one size always wins.
    ============================================================ */
 #tableVersionList thead th,
 #tableVersionList thead th.sorting,
@@ -71,7 +65,6 @@
     font-stretch: normal !important;
 }
 
-    /* The sort glyph must not carry its own text metrics */
     #tableVersionList thead th .dataTables_sort_icon,
     #tableVersionList thead th .css_right,
     #tableVersionList thead th span[class*="ui-icon"] {
@@ -80,7 +73,6 @@
         vertical-align: middle;
     }
 
-/* Body cells stay on one consistent scale too */
 #tableVersionList tbody td,
 .dataTables_wrapper table.dataTable#tableVersionList tbody td {
     font-family: inherit !important;
@@ -90,9 +82,84 @@
     letter-spacing: normal !important;
 }
 
-    /* ACTION links must not inherit a bolder/larger scale than the cell */
     #tableVersionList tbody td a {
         font-size: inherit !important;
         font-weight: 700 !important;
         line-height: inherit !important;
     }
+
+/* ============================================================
+   DOWNLOAD URL — copy-to-clipboard
+   ============================================================ */
+
+/* Taller rows so the icon is easy to see and click */
+#tableVersionList tbody td {
+    padding: 14px 10px !important;
+}
+
+.url-cell {
+    position: relative;         /* anchor for absolute button */
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.url-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: text;
+    cursor: text;
+    padding-right: 48px;        /* reserve space so text doesn't hide under button */
+}
+
+.btn-copy-url {
+    position: absolute;         /* removed from flex flow → no row-height impact */
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    padding: 0;
+    cursor: pointer;
+    color: #495057;
+    z-index: 10;
+}
+
+.copy-icon {
+    font-size: 30px;            /* larger, easy-to-see glyph */
+    line-height: 1;
+}
+
+/* Appear on row / cell hover */
+.url-cell:hover .btn-copy-url {
+    opacity: 1;
+    visibility: visible;
+}
+
+.btn-copy-url:hover {
+    background-color: #e9ecef;
+    color: #007bff;
+    border-color: #007bff;
+}
+
+/* Keep it visible for the 2s "copied" feedback even if the mouse leaves */
+.btn-copy-url.copied {
+    opacity: 1 !important;
+    visibility: visible !important;
+    color: #28a745;
+    border-color: #28a745;
+    background-color: #e6f4ea;
+}
