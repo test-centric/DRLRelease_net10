@@ -154,6 +154,7 @@ var _selectionByTable = {
     '#tableTestList': {},
     '#tableAllList': {}
 };
+var _lastSearchByTable = {};
 
 function selectionSet(tableId) {
     return _selectionByTable[tableId] || (_selectionByTable[tableId] = {});
@@ -170,15 +171,48 @@ function bindSelectAll(tableId) {
     var $table = $(tableId);
     var $headerCb = $table.find('thead .select-all-cb');
 
+    // --- Direct hook on the global search input (reliable across DT versions) ---
+    var $filterInput = $table.closest('.dataTables_wrapper').find('.dataTables_filter input');
+    $filterInput.off('input.resetSel keyup.resetSel change.resetSel search.resetSel')
+                .on('input.resetSel keyup.resetSel change.resetSel search.resetSel', function () {
+                    clearSelection(tableId);
+                    $headerCb.prop('checked', false).prop('indeterminate', false);
+                    $table.find('tbody .row-checkbox').prop('checked', false);
+                });
+
+    // --- Handle draw events (pagination, sorting, search) ---
     $table.off('draw.selectAll').on('draw.selectAll', function () {
-        applySelectionToVisibleRows(tableId);
-        syncSelectAllHeader(tableId);
+        var dt = $table.DataTable();
+        var curSearch = dt.search();
+
+        // Detect global-search change -> reset selection (header + rows)
+        if (_lastSearchByTable[tableId] !== curSearch) {
+            _lastSearchByTable[tableId] = curSearch;
+            clearSelection(tableId);
+            $headerCb.prop('checked', false).prop('indeterminate', false);
+            $table.find('tbody .row-checkbox').prop('checked', false);
+        }
+
+        // Use setTimeout to ensure DOM is updated before applying selection
+        setTimeout(function () {
+            applySelectionToVisibleRows(tableId);
+            syncSelectAllHeader(tableId);
+        }, 0);
+    });
+
+    // --- Explicit handler for pagination changes ---
+    $table.off('page.dt.selectAll').on('page.dt.selectAll', function () {
+        setTimeout(function () {
+            applySelectionToVisibleRows(tableId);
+            syncSelectAllHeader(tableId);
+        }, 50);
     });
 
     $headerCb.off('change.selectAll').on('change.selectAll', function () {
         var checked = this.checked;
         var dt = $table.DataTable();
         var sel = selectionSet(tableId);
+        // Select ALL filtered rows across ALL pages, not just current
         dt.rows({ search: 'applied' }).every(function () {
             var row = normalizeRow(this.data());
             if (row && row.UserID) {
@@ -367,6 +401,11 @@ function initAssignVersionFilter(api) {
     }
     var $wrap = $label.parent('.assign-filter-wrap');
 
+    // NEW: Get table ID for clearing selection
+    var tableId = '#' + api.table().node().id;
+    var $table = $(tableId);
+    var $headerCb = $table.find('thead .select-all-cb');
+
     // 1. Version Dropdown
     var $versionSelect = $wrap.find('.assign-version-filter');
     if ($versionSelect.length === 0) {
@@ -374,10 +413,16 @@ function initAssignVersionFilter(api) {
                            '<option value="">All Versions</option></select>');
         $wrap.append($versionSelect);
         $versionSelect.on('click change', function (e) { e.stopPropagation(); });
-        $versionSelect.on('change', function () { api.draw(); });
+        // MODIFIED: Clear selection and explicitly uncheck all row checkboxes
+        $versionSelect.on('change', function () {
+            clearSelection(tableId);
+            $headerCb.prop('checked', false).prop('indeterminate', false);
+            $table.find('tbody .row-checkbox').prop('checked', false);
+            api.draw();
+        });
     }
 
-    // 2. Status Dropdown (NEW)
+    // 2. Status Dropdown
     var $statusSelect = $wrap.find('.assign-status-filter');
     if ($statusSelect.length === 0) {
         $statusSelect = $('<select class="assign-status-filter" title="Filter by Status">' +
@@ -389,7 +434,14 @@ function initAssignVersionFilter(api) {
                           '</select>');
         $wrap.append($statusSelect);
         $statusSelect.on('click change', function (e) { e.stopPropagation(); });
-        $statusSelect.on('change', function () { loadVersionFlags(true); api.draw(); });
+        // MODIFIED: Clear selection and explicitly uncheck all row checkboxes
+        $statusSelect.on('change', function () {
+            clearSelection(tableId);
+            $headerCb.prop('checked', false).prop('indeterminate', false);
+            $table.find('tbody .row-checkbox').prop('checked', false);
+            loadVersionFlags(true);
+            api.draw();
+        });
     }
 
     // Rebuild version options from current data
