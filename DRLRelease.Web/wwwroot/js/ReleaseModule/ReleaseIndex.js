@@ -16,13 +16,13 @@ $.fn.dataTable.ext.search.push(function (settings, data) {
     if (!settings.nTable || settings.nTable.id !== 'tableAllList') { return true; }
 
     var $table = $(settings.nTable);
-    var $versionSel = $table.find('th .assign-version-filter');
+    var $versionSel = $table.find('th .multi-select-dropdown');
     var $statusSel = $table.find('th .assign-status-filter');
 
-    var versionFilter = $versionSel.length ? $versionSel.val() : '';
+    var versionFilter = $versionSel.length ? $versionSel.find('.checkbox-list input[type="checkbox"]:checked').map(function() { return $(this).val(); }).get() : [];
     var statusFilter = $statusSel.length ? $statusSel.val() : '';
 
-    if (!versionFilter && !statusFilter) { return true; }
+    if (versionFilter.length === 0 && !statusFilter) { return true; }
 
     // Resolve ASSIGN VERSION column index dynamically
     var idx = -1;
@@ -34,14 +34,10 @@ $.fn.dataTable.ext.search.push(function (settings, data) {
 
     var assignedName = (data[idx] === null || data[idx] === undefined) ? '' : String(data[idx]).trim();
 
-    // 1. Version Filter Logic
+    // 1. Version Filter Logic (Multi-Select OR logic)
     var versionMatch = true;
-    if (versionFilter) {
-        if (versionFilter.indexOf('!=') === 0) {
-            versionMatch = (assignedName !== versionFilter.substring(2).trim());
-        } else {
-            versionMatch = (assignedName === versionFilter.substring(1).trim());
-        }
+    if (versionFilter.length > 0) {
+        versionMatch = (versionFilter.indexOf(assignedName) !== -1);
     }
 
     // 2. Status Filter Logic
@@ -171,36 +167,43 @@ function bindSelectAll(tableId) {
     var $table = $(tableId);
     var $headerCb = $table.find('thead .select-all-cb');
 
-    // --- Direct hook on the global search input (reliable across DT versions) ---
+    // --- 1. Global Search Input Hook (Clear Everything) ---
     var $filterInput = $table.closest('.dataTables_wrapper').find('.dataTables_filter input');
-    $filterInput.off('input.resetSel keyup.resetSel change.resetSel search.resetSel')
-                .on('input.resetSel keyup.resetSel change.resetSel search.resetSel', function () {
+    $filterInput.off('input.resetSel keyup.resetSel change.resetSel')
+                .on('input.resetSel keyup.resetSel change.resetSel', function () {
+                    // Clear selection
                     clearSelection(tableId);
                     $headerCb.prop('checked', false).prop('indeterminate', false);
                     $table.find('tbody .row-checkbox').prop('checked', false);
+
+                    // Clear version filter dropdown
+                    var $multiSelect = $table.find('th .multi-select-dropdown');
+                    if ($multiSelect.length) {
+                        $multiSelect.find('.checkbox-list input[type="checkbox"]').prop('checked', false);
+                        $multiSelect.find('.dropdown-trigger').text('All Versions (0)');
+                    }
+
+                    // Clear status filter dropdown
+                    var $statusSelect = $table.find('th .assign-status-filter');
+                    if ($statusSelect.length) {
+                        $statusSelect.val('');
+                    }
+
+                    // Trigger filter update
+                    var api = $table.DataTable();
+                    api.draw();
                 });
 
-    // --- Handle draw events (pagination, sorting, search) ---
+    // --- 2. Draw Event Handler (Async - handles filtering, sorting, initial load) ---
+    // Use setTimeout to ensure new rows are rendered before we apply selection state
     $table.off('draw.selectAll').on('draw.selectAll', function () {
-        var dt = $table.DataTable();
-        var curSearch = dt.search();
-
-        // Detect global-search change -> reset selection (header + rows)
-        if (_lastSearchByTable[tableId] !== curSearch) {
-            _lastSearchByTable[tableId] = curSearch;
-            clearSelection(tableId);
-            $headerCb.prop('checked', false).prop('indeterminate', false);
-            $table.find('tbody .row-checkbox').prop('checked', false);
-        }
-
-        // Use setTimeout to ensure DOM is updated before applying selection
         setTimeout(function () {
             applySelectionToVisibleRows(tableId);
             syncSelectAllHeader(tableId);
-        }, 0);
+        }, 50);
     });
 
-    // --- Explicit handler for pagination changes ---
+    // --- 3. Page Change Event Handler (Async - handles pagination) ---
     $table.off('page.dt.selectAll').on('page.dt.selectAll', function () {
         setTimeout(function () {
             applySelectionToVisibleRows(tableId);
@@ -208,11 +211,12 @@ function bindSelectAll(tableId) {
         }, 50);
     });
 
+    // --- 4. Header Checkbox Change (Select All Pages) ---
     $headerCb.off('change.selectAll').on('change.selectAll', function () {
         var checked = this.checked;
         var dt = $table.DataTable();
         var sel = selectionSet(tableId);
-        // Select ALL filtered rows across ALL pages, not just current
+        
         dt.rows({ search: 'applied' }).every(function () {
             var row = normalizeRow(this.data());
             if (row && row.UserID) {
@@ -220,18 +224,24 @@ function bindSelectAll(tableId) {
                 else         { delete sel[row.UserID]; }
             }
         });
-        applySelectionToVisibleRows(tableId);
-        syncSelectAllHeader(tableId);
+        
+        setTimeout(function () {
+            applySelectionToVisibleRows(tableId);
+            syncSelectAllHeader(tableId);
+        }, 50);
     });
 
+    // --- 5. Individual Row Checkbox Change ---
     $table.off('change.selectAllRow').on('change.selectAllRow', 'tbody .row-checkbox', function () {
         var $row = $(this).closest('tr');
         var dt = $table.DataTable();
         var row = normalizeRow(dt.row($row).data());
         if (!row || !row.UserID) { return; }
+        
         var sel = selectionSet(tableId);
         if (this.checked) { sel[row.UserID] = true; }
         else              { delete sel[row.UserID]; }
+        
         syncSelectAllHeader(tableId);
     });
 }
@@ -401,28 +411,124 @@ function initAssignVersionFilter(api) {
     }
     var $wrap = $label.parent('.assign-filter-wrap');
 
-    // NEW: Get table ID for clearing selection
+    // Get table ID for clearing selection
     var tableId = '#' + api.table().node().id;
     var $table = $(tableId);
     var $headerCb = $table.find('thead .select-all-cb');
 
-    // 1. Version Dropdown
-    var $versionSelect = $wrap.find('.assign-version-filter');
-    if ($versionSelect.length === 0) {
-        $versionSelect = $('<select class="assign-version-filter" title="Filter by Version">' +
-                           '<option value="">All Versions</option></select>');
-        $wrap.append($versionSelect);
-        $versionSelect.on('click change', function (e) { e.stopPropagation(); });
-        // MODIFIED: Clear selection and explicitly uncheck all row checkboxes
-        $versionSelect.on('change', function () {
-            clearSelection(tableId);
-            $headerCb.prop('checked', false).prop('indeterminate', false);
-            $table.find('tbody .row-checkbox').prop('checked', false);
+    // --- Helper: Clear selection and uncheck all rows ---
+    function clearSelectionAndRows() {
+        clearSelection(tableId);
+        $headerCb.prop('checked', false).prop('indeterminate', false);
+        $table.find('tbody .row-checkbox').prop('checked', false);
+    }
+
+    // --- Helper: Get selected versions from checkboxes ---
+    function getSelectedVersions() {
+        var selected = [];
+        $wrap.find('.checkbox-list input[type="checkbox"]:checked').each(function () {
+            selected.push($(this).val());
+        });
+        return selected;
+    }
+
+    // --- Helper: Update trigger button text ---
+    function updateTriggerText() {
+        var count = getSelectedVersions().length;
+        var $trigger = $wrap.find('.dropdown-trigger');
+        if (count === 0) {
+            $trigger.text('All Versions (0)');
+        } else if (count === 1) {
+            $trigger.text('1 version selected');
+        } else {
+            $trigger.text(count + ' versions selected');
+        }
+    }
+
+    // --- Helper: Rebuild checkbox list from current data ---
+    function rebuildCheckboxList() {
+        var $checkboxList = $wrap.find('.checkbox-list');
+        $checkboxList.empty();
+
+        var versions = [];
+        api.rows().every(function () {
+            var d = this.data();
+            var v = (d && d.AssignedVersionName) ? String(d.AssignedVersionName).trim() : '';
+            if (v && versions.indexOf(v) === -1) { versions.push(v); }
+        });
+        versions.sort();
+
+        $.each(versions, function (_, v) {
+            $checkboxList.append(
+                '<label><input type="checkbox" value="' + v + '"> ' + v + '</label>'
+            );
+        });
+
+        // Bind change event to each checkbox
+        $checkboxList.find('input[type="checkbox"]').on('change', function () {
+            updateTriggerText();
+            clearSelectionAndRows();
             api.draw();
         });
     }
 
-    // 2. Status Dropdown
+    // --- 1. Build Multi-Select Dropdown ---
+    var $multiSelect = $wrap.find('.multi-select-dropdown');
+    if ($multiSelect.length === 0) {
+        $multiSelect = $('<div class="multi-select-dropdown">' +
+            '<button class="dropdown-trigger">All Versions (0)</button>' +
+            '<div class="dropdown-panel">' +
+            '<div class="dropdown-actions">' +
+            '<button class="select-all-btn">Select All</button>' +
+            '<button class="clear-all-btn">Clear</button>' +
+            '</div>' +
+            '<div class="checkbox-list"></div>' +
+            '</div>' +
+            '</div>');
+        $wrap.append($multiSelect);
+    }
+
+    var $trigger = $multiSelect.find('.dropdown-trigger');
+    var $panel = $multiSelect.find('.dropdown-panel');
+
+    // Toggle panel on trigger click
+    $trigger.off('click.multiSelect').on('click.multiSelect', function (e) {
+        e.stopPropagation();
+        $panel.toggleClass('show');
+        if ($panel.hasClass('show')) {
+            rebuildCheckboxList();
+        }
+    });
+
+    // Prevent panel from closing when clicking inside
+    $panel.on('click', function (e) {
+        e.stopPropagation();
+    });
+
+    // Close panel when clicking outside
+    $(document).off('click.multiSelectClose').on('click.multiSelectClose', function () {
+        $panel.removeClass('show');
+    });
+
+    // --- 2. Select All Button ---
+    $multiSelect.find('.select-all-btn').off('click.selectAllVersions').on('click.selectAllVersions', function (e) {
+        e.stopPropagation();
+        $panel.find('.checkbox-list input[type="checkbox"]').prop('checked', true);
+        updateTriggerText();
+        clearSelectionAndRows();
+        api.draw();
+    });
+
+    // --- 3. Clear Button ---
+    $multiSelect.find('.clear-all-btn').off('click.clearAllVersions').on('click.clearAllVersions', function (e) {
+        e.stopPropagation();
+        $panel.find('.checkbox-list input[type="checkbox"]').prop('checked', false);
+        updateTriggerText();
+        clearSelectionAndRows();
+        api.draw();
+    });
+
+    // --- 4. Status Dropdown (Keep existing) ---
     var $statusSelect = $wrap.find('.assign-status-filter');
     if ($statusSelect.length === 0) {
         $statusSelect = $('<select class="assign-status-filter" title="Filter by Status">' +
@@ -434,29 +540,15 @@ function initAssignVersionFilter(api) {
                           '</select>');
         $wrap.append($statusSelect);
         $statusSelect.on('click change', function (e) { e.stopPropagation(); });
-        // MODIFIED: Clear selection and explicitly uncheck all row checkboxes
         $statusSelect.on('change', function () {
-            clearSelection(tableId);
-            $headerCb.prop('checked', false).prop('indeterminate', false);
-            $table.find('tbody .row-checkbox').prop('checked', false);
+            clearSelectionAndRows();
             loadVersionFlags(true);
             api.draw();
         });
     }
 
-    // Rebuild version options from current data
-    $versionSelect.find('option').not(':first').remove();
-    var versions = [];
-    api.rows().every(function () {
-        var d = this.data();
-        var v = (d && d.AssignedVersionName) ? String(d.AssignedVersionName).trim() : '';
-        if (v && versions.indexOf(v) === -1) { versions.push(v); }
-    });
-    versions.sort();
-    $.each(versions, function (_, v) {
-        $versionSelect.append('<option value="=' + v + '">= ' + v + '</option>');
-        $versionSelect.append('<option value="!=' + v + '">!= ' + v + '</option>');
-    });
+    // Initial rebuild
+    rebuildCheckboxList();
 }
 
 // ============================================================
