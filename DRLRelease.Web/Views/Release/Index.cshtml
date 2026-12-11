@@ -25,7 +25,14 @@
                 <div id="tab1" class="tab-pane active">
                     <div class="production-page">
                         <div class="title_left">
-                            <h4>Production Version : @ViewBag.LatestProductionVersion</h4>
+                            @if (ViewBag.LatestProductionVersion != null && ViewBag.LatestProductionVersion.ToString().Trim() != "V_0.0")
+                            {
+                                <h4>Production Version : @ViewBag.LatestProductionVersion</h4>
+                            }
+                            else
+                            {
+                                <h4>No active production version</h4>
+                            }
                         </div>
                         <div class="title_right title-right-actions">
                             <a id="btnProductionAssignVersion" class="btn" href="javascript:void(0);">

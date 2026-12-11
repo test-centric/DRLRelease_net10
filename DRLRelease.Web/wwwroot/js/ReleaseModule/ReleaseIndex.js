@@ -51,11 +51,24 @@ $.fn.dataTable.ext.search.push(function (settings, data) {
         if (!assignedName) {
             rowStatus = 'Not assigned';
         } else {
-            var flags = _versionFlagsMap[assignedName];
+            // Normalize the lookup key to match how _versionFlagsMap is populated
+            var lookupName = assignedName;
+            if (lookupName.indexOf("V_") === 0) {
+                lookupName = lookupName.substring(2);
+            }
+
+            var flags = _versionFlagsMap[lookupName];
+            
             if (flags) {
-                if (flags.IsProduction) rowStatus = 'Production';
-                else if (flags.IsActive) rowStatus = 'Active';
-                else rowStatus = 'Inactive';
+                // Check IsActive FIRST. If it's inactive, it must be filtered as "Inactive"
+                // regardless of whether it was previously marked as a Production version.
+                if (!flags.IsActive) {
+                    rowStatus = 'Inactive';
+                } else if (flags.IsProduction && flags.IsActive) {
+                    rowStatus = 'Production';
+                } else {
+                    rowStatus = 'Active';
+                }
             } else {
                 rowStatus = 'Inactive';
             }
@@ -111,6 +124,7 @@ function loadVersionFlags(force) {
         url: getAppUrl("/Release/VersionList"),
         async: false,
         success: function (data) {
+            console.log('DEBUG loadVersionFlags: Received', (data || []).length, 'versions');
             (data || []).forEach(function (v) {
                 var name = (v.Version || v.version || "").toString().trim();
                 if (name.indexOf("V_") === 0) { name = name.substring(2); }
@@ -122,7 +136,8 @@ function loadVersionFlags(force) {
                 }
             });
             _versionFlagsLoaded = true;
-            console.log("Version flags loaded:", Object.keys(_versionFlagsMap).length, _versionFlagsMap);
+            console.log('DEBUG loadVersionFlags: Map populated with keys:', Object.keys(_versionFlagsMap));
+            console.log('DEBUG loadVersionFlags: Sample entry for 1.9.87:', _versionFlagsMap['1.9.87']);
         },
         error: function () {
             console.error("Failed to load version flags");
