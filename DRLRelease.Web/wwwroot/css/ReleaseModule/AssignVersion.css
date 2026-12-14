@@ -9,7 +9,7 @@
 .assign-dialog-header {
     background: #333F45;
     color: #fff;
-    padding: 10px 15px;
+    padding: 10px 20px;  /* changed from 15px to 20px to match content */
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -36,13 +36,23 @@
     background: #fff;
 }
 
-.assign-dialog-error {
+#AssignVersion_dialog .assign-dialog-error {
+    box-sizing: border-box;
+    width: auto;          /* never exceed the padded content box */
+    margin: 0 0 15px 0;   /* remove horizontal offset -> left edge aligns with labels */
+    padding: 10px 12px;
     color: #856404;
     background: #fff3cd;
     border: 1px solid #ffeeba;
-    padding: 10px;
-    margin-bottom: 15px;
+    text-align: left;
     border-radius: 4px;
+}
+
+/* Align label/value text with the banner's inner text (same starting left edge) */
+#AssignVersion_dialog .assign-dialog-label,
+#AssignVersion_dialog .assign-dialog-value {
+    padding-left: 12px;        /* matches banner inner left padding */
+    margin-left: 0;
 }
 
 .assign-dialog-field {

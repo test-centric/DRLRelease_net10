@@ -102,6 +102,11 @@ function showMessage(msg, isError) {
     $('#msgContainer').attr('class', isError ? 'error' : 'warning');
     $('#lblMessage').text(msg);
     $('#msgContainer').show();
+    // Also inject error message into Assign Version dialog if present
+    if ($('#AssignVersion_dialog').length) {
+        $('#AssignVersion_dialog .assign-dialog-content').prepend(
+            '<div class="assign-dialog-error">' + msg + '</div>');
+    }
 }
 
 function JsonToDateTimeFormat(v) {
@@ -134,6 +139,11 @@ $(document).ready(function () {
     if ($('#msgContainer').length) {
         $('#msgContainer').hide();
     }
+
+    // Dismiss the validation/error banner manually.
+    $('#msgClose').off('click.msgClose').on('click.msgClose', function () {
+        $('#msgContainer').hide();
+    });
 
     if ($('.header-image').length) {
         function setHeaderImageHeight() {

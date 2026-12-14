@@ -5,10 +5,11 @@
     <a href="javascript:void(0);" class="dialog-close">&times;</a>
 </div>
 <div class="web_dialog_content assign-dialog-content">
-    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
-    {
-        <div class="assign-dialog-error">@Model.ErrorMessage</div>
-    }
+    @* Inline error container: shown/hidden by JS; pre-populated if server set an error *@
+    <div id="assignDialogError" class="assign-dialog-error"
+         style="@(string.IsNullOrEmpty(Model.ErrorMessage) ? "display:none;" : "")">
+        @Model.ErrorMessage
+    </div>
     <div class="assign-dialog-field">
         <label class="assign-dialog-label">Selected Users:</label>
         <p class="assign-dialog-value">@Model.UserNames</p>

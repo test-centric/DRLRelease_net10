@@ -39,3 +39,27 @@
 .navbar .brand {
     background-color: transparent !important;
 }
+
+/* Dismissible validation banner (× close icon) */
+#msgContainer {
+    position: relative;
+    padding-right: 45px; /* Reserve space so text doesn't slide under the large icon */
+}
+
+#msgClose {
+    position: absolute;
+    top: 0px; /* Pinned to the extreme top */
+    right: -9px; /* Pinned to the extreme right */
+    font-size: 32px; /* Much larger and easier to recognize */
+    line-height: 1;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
+    color: inherit; /* Inherits red for .error, green for .warning */
+    z-index: 10;
+    transform: translateY(-50%);
+}
+
+#msgClose:hover {
+    opacity: 0.6;
+}

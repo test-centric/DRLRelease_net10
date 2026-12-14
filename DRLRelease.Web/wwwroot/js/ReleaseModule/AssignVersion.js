@@ -1,7 +1,24 @@
 // Assign Version modal popup handlers
+
+// --- Inline error helpers (scoped to the popup) ---
+function showAssignError(msg) {
+    var $err = $('#assignDialogError');
+    if ($err.length) { $err.text(msg).show(); }
+    else             { showMessage(msg, true); }   // fallback if container missing
+}
+function clearAssignError() {
+    $('#assignDialogError').hide().text('');
+}
+
 $(document).on('click', '#btnassingdialogcancel, .dialog-close', function (e) {
     e.preventDefault();
+    clearAssignError();
     HideDialog("AssignVersion_dialog");
+});
+
+// Clear the inline error as soon as the user picks a version
+$(document).on('change', '#ddlAssignVersion', function () {
+    if ($(this).val()) { clearAssignError(); }
 });
 
 $(document).on('click', '#btnAssign', function (e) {
@@ -11,12 +28,14 @@ $(document).on('click', '#btnAssign', function (e) {
     var userIdsText = $("#hiddenUserIds").val();
     var currentVersionIdsCsv = $("#CurrentVersionIds").val();   // "12,14,12,9,..."
 
+    clearAssignError();   // reset before validating
+
     if (!assignedVersionId) {
-        showMessage("Please select a version to assign.", true);
+        showAssignError("Please select a version to assign.");
         return;
     }
     if (!userIdsText) {
-        showMessage("No users selected.", true);
+        showAssignError("No users selected.");
         return;
     }
 
@@ -24,7 +43,6 @@ $(document).on('click', '#btnAssign', function (e) {
         return parseInt(id.trim(), 10);
     });
 
-    // Parse the comma-separated list of per-user current-version IDs
     var userCurrentVersionIds = (currentVersionIdsCsv || '')
         .split(',')
         .map(function (id) { return parseInt(id.trim(), 10) || 0; });
@@ -42,17 +60,20 @@ $(document).on('click', '#btnAssign', function (e) {
         },
         success: function (data) {
             if (data && data.success) {
+                // Success: popup closes, banner on background page is appropriate
                 showMessage("Version has been assigned to selected users.", false);
                 HideDialog("AssignVersion_dialog");
                 RebindProductionVersionList();
                 RebindTestVersionList();
                 RebindAllVersionList();
             } else {
-                showMessage('Error: ' + (data ? data.message : 'unknown'), true);
+                // Server-side failure: keep popup open, show inline
+                showAssignError('Error: ' + (data ? data.message : 'unknown'));
             }
         },
         error: function () {
-            showMessage("An error occurred while assigning the version.", true);
+            // Network/server crash: keep popup open, show inline
+            showAssignError("An error occurred while assigning the version.");
         },
         complete: function () {
             setButtonLoading($btn, false);
