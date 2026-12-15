@@ -63,3 +63,13 @@
 #msgClose:hover {
     opacity: 0.6;
 }
+/* Readable banner states on the blue page (text/border only; background unchanged) */
+#msgContainer.error {
+    border-color: #a70602;
+    color: #a70602;
+}
+
+#msgContainer.warning {
+    border-color: #468847;
+    color: #468847;
+}
