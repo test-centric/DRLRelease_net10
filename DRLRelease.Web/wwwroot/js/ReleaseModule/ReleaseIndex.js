@@ -180,7 +180,7 @@ function bindSelectAll(tableId) {
                     var $multiSelect = $table.find('th .multi-select-dropdown');
                     if ($multiSelect.length) {
                         $multiSelect.find('.checkbox-list input[type="checkbox"]').prop('checked', false);
-                        $multiSelect.find('.dropdown-trigger').text('All Versions (0)');
+                        $multiSelect.find('.dropdown-trigger').text('All Versions');
                     }
 
                     // Clear status filter dropdown
@@ -437,7 +437,7 @@ function initAssignVersionFilter(api) {
         var count = getSelectedVersions().length;
         var $trigger = $wrap.find('.dropdown-trigger');
         if (count === 0) {
-            $trigger.text('All Versions (0)');
+            $trigger.text('All Versions');
         } else if (count === 1) {
             $trigger.text('1 version selected');
         } else {
@@ -458,6 +458,17 @@ function initAssignVersionFilter(api) {
         });
         versions.sort();
 
+        // --- NEW: Disable trigger if no versions exist ---
+        if (versions.length === 0) {
+            $trigger.prop('disabled', true).addClass('disabled').css({ 'opacity': '0.5', 'cursor': 'not-allowed' });
+            $multiSelect.find('.select-all-btn, .clear-all-btn').prop('disabled', true);
+            return; // Stop here, don't build empty list
+        } else {
+            $trigger.prop('disabled', false).removeClass('disabled').css({ 'opacity': '', 'cursor': '' });
+            $multiSelect.find('.select-all-btn, .clear-all-btn').prop('disabled', false);
+        }
+        // --------------------------------------------------
+
         $.each(versions, function (_, v) {
             $checkboxList.append(
                 '<label><input type="checkbox" value="' + v + '"> ' + v + '</label>'
@@ -476,7 +487,7 @@ function initAssignVersionFilter(api) {
     var $multiSelect = $wrap.find('.multi-select-dropdown');
     if ($multiSelect.length === 0) {
         $multiSelect = $('<div class="multi-select-dropdown">' +
-            '<button class="dropdown-trigger">All Versions (0)</button>' +
+            '<button class="dropdown-trigger">All Versions</button>' +
             '<div class="dropdown-panel">' +
             '<div class="dropdown-actions">' +
             '<button class="select-all-btn">Select All</button>' +
@@ -493,6 +504,7 @@ function initAssignVersionFilter(api) {
 
     // Toggle panel on trigger click
     $trigger.off('click.multiSelect').on('click.multiSelect', function (e) {
+        if ($(this).prop('disabled')) { return; } // Prevent opening if disabled
         e.stopPropagation();
         $panel.toggleClass('show');
         if ($panel.hasClass('show')) {
